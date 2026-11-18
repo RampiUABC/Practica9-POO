@@ -20,4 +20,8 @@ public class ObstaculoFx extends Obstaculo {
     public Rectangle getNodoGrafico() {
         return nodoGrafico;
     }
+
+    public String toFormatoArchivo() {
+        return "OBSTACULO;" + getPosicionX() + ";" + getPosicionY() + ";" + getDanio();
+    }
 }

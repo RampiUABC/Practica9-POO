@@ -7,10 +7,12 @@ import org.uabc.ic.practica9poo.practica8.Personaje;
 public class PersonajeFx extends Personaje {
     private Circle nodoGrafico;
     private boolean esPoderoso;
+    private Color colorBase;
     public static final int TAMANO_CELDA = 40;
 
     public PersonajeFx(String nombre, int vida, int posicionX, int posicionY, Color color) {
         super(nombre, vida, posicionX, posicionY);
+        this.colorBase = color;
         this.nodoGrafico = new Circle(TAMANO_CELDA / 2.0 - 2, color);
         this.esPoderoso = false;
         actualizarPosicionGrafica();
@@ -29,7 +31,7 @@ public class PersonajeFx extends Personaje {
         if (poderoso) {
             nodoGrafico.setFill(Color.DODGERBLUE);
         } else {
-            nodoGrafico.setFill(Color.YELLOW);
+            nodoGrafico.setFill(colorBase);
         }
     }
 
@@ -50,5 +52,9 @@ public class PersonajeFx extends Personaje {
     public void actualizarPosicionGrafica() {
         nodoGrafico.setTranslateX(getPosicionX() * TAMANO_CELDA + (TAMANO_CELDA / 2.0));
         nodoGrafico.setTranslateY(getPosicionY() * TAMANO_CELDA + (TAMANO_CELDA / 2.0));
+    }
+
+    public String toFormatoArchivo() {
+        return "PACMAN;" + getPosicionX() + ";" + getPosicionY() + ";" + getVida() + ";" + esPoderoso;
     }
 }

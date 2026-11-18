@@ -26,6 +26,9 @@ public class Nivel {
     public String getNombre() { return nombre; }
     public int getNumero() { return numero; }
     public String getDificultad() { return dificultad; }
+    public List<Obstaculo> getObstaculos() { return obstaculos; }
+    public List<CheckPoint> getCheckPoints() { return checkPoints; }
+    public List<ElementoDinamico> getElementosDinamicos() { return elementosDinamicos; }
 
     public void agregarObstaculo(Obstaculo obstaculo) {
         obstaculos.add(obstaculo);
@@ -37,6 +40,11 @@ public class Nivel {
 
     public void agregarElementoDinamico(ElementoDinamico elemento) {
         elementosDinamicos.add(elemento);
+    }
+
+    public void limpiarElementos() {
+        obstaculos.clear();
+        elementosDinamicos.clear();
     }
 
     public void moverElementosDinamicos() {

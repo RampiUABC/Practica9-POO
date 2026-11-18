@@ -13,7 +13,7 @@ public class RecompensaFx extends Recompensa {
         super(nombre, valor, tipo);
         this.posX = posX;
         this.posY = posY;
-        this.nodoGrafico = new Circle(3, Color.web("#FFB8AE")); 
+        this.nodoGrafico = new Circle(3, Color.web("#FFB8AE"));
         this.nodoGrafico.setTranslateX(posX * TAMANO_CELDA + (TAMANO_CELDA / 2.0));
         this.nodoGrafico.setTranslateY(posY * TAMANO_CELDA + (TAMANO_CELDA / 2.0));
     }
@@ -21,4 +21,8 @@ public class RecompensaFx extends Recompensa {
     public Circle getNodoGrafico() { return nodoGrafico; }
     public int getPosX() { return posX; }
     public int getPosY() { return posY; }
+
+    public String toFormatoArchivo() {
+        return "RECOMPENSA;" + posX + ";" + posY + ";" + getValor();
+    }
 }

@@ -5,8 +5,10 @@ import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 import javafx.application.Application;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.BorderPane;
@@ -26,6 +28,7 @@ import java.util.List;
 
 public class JuegoFx extends Application {
     private Pane gamePane;
+    private Nivel nivel;
     private PersonajeFx pacman;
     private List<FantasmaFx> fantasmas;
     private Inventario inventario;
@@ -33,27 +36,29 @@ public class JuegoFx extends Application {
     private List<RecompensaFx> puntos;
     private Timeline timeline;
     private PauseTransition powerTimer;
-    
+
     private Label lblScore;
     private Label lblVidas;
     private Label lblEstado;
+    private ComboBox<String> cmbRanuras;
+
     private int score = 0;
     private int vidas = 3;
 
-    // Gestor de guardado (hereda de CheckPoint)
-    private CheckPointFx saveManager;
+    private GestorPartidas gestorPartidas;
+    private CheckPointFx puntoControl;
 
-    private final int[][] mapa = {
-        {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
-        {1,3,0,0,0,0,0,1,0,0,0,0,0,0,1},
-        {1,0,1,1,0,1,0,1,0,1,0,1,1,0,1},
-        {1,0,0,0,0,1,0,0,0,1,0,0,0,0,1},
-        {1,0,1,1,0,1,1,2,1,1,0,1,1,0,1},
-        {1,0,0,0,0,0,0,2,0,0,0,0,0,0,1},
-        {1,0,1,1,0,1,1,1,1,1,0,1,1,0,1},
-        {1,0,1,0,0,0,0,1,0,0,0,0,1,0,1},
-        {1,0,0,0,1,1,0,0,0,1,1,0,0,3,1},
-        {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}
+    private final int[][] mapaInicial = {
+            {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
+            {1,3,0,0,0,0,0,1,0,0,0,0,0,0,1},
+            {1,0,1,1,0,1,0,1,0,1,0,1,1,0,1},
+            {1,0,0,0,0,1,0,0,0,1,0,0,0,0,1},
+            {1,0,1,1,0,1,1,2,1,1,0,1,1,0,1},
+            {1,0,0,0,0,0,0,2,0,0,0,0,0,0,1},
+            {1,0,1,1,0,1,1,1,1,1,0,1,1,0,1},
+            {1,0,1,0,0,0,0,1,0,0,0,0,1,0,1},
+            {1,0,0,0,1,1,0,0,0,1,1,0,0,3,1},
+            {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}
     };
 
     @Override
@@ -62,140 +67,97 @@ public class JuegoFx extends Application {
         gamePane = new Pane();
         gamePane.setStyle("-fx-background-color: black;");
 
-        HBox topBar = new HBox(15);
+        HBox topBar = new HBox(10);
         topBar.setPadding(new Insets(10));
+        topBar.setAlignment(Pos.CENTER_LEFT);
         topBar.setStyle("-fx-background-color: #222222;");
-        
+
         lblScore = new Label("Score: 0");
         lblScore.setTextFill(Color.WHITE);
-        lblScore.setFont(new Font("Arial", 16));
-        
+        lblScore.setFont(new Font("Arial", 14));
+
         lblVidas = new Label("Vidas: 3");
         lblVidas.setTextFill(Color.WHITE);
-        lblVidas.setFont(new Font("Arial", 16));
+        lblVidas.setFont(new Font("Arial", 14));
+
+        gestorPartidas = new GestorPartidas();
+
+        cmbRanuras = new ComboBox<>();
+        cmbRanuras.setPrefWidth(220);
+        cmbRanuras.setFocusTraversable(false);
+        actualizarComboRanuras(0);
+
+        Button btnGuardar = new Button("Guardar Partida");
+        Button btnCargar = new Button("Cargar Partida");
+        Button btnReiniciar = new Button("Reiniciar");
+        btnGuardar.setFocusTraversable(false);
+        btnCargar.setFocusTraversable(false);
+        btnReiniciar.setFocusTraversable(false);
 
         lblEstado = new Label("");
         lblEstado.setTextFill(Color.YELLOW);
-        lblEstado.setFont(new Font("Arial", 16));
+        lblEstado.setFont(new Font("Arial", 14));
 
-        // BOTONES DE GUARDADO Y CARGA
-        Button btnGuardar = new Button("Guardar");
-        Button btnCargar = new Button("Cargar");
-        // MUY IMPORTANTE: Evita que el botón se quede con el "foco" del teclado
-        btnGuardar.setFocusTraversable(false);
-        btnCargar.setFocusTraversable(false);
-        
-        topBar.getChildren().addAll(lblScore, lblVidas, btnGuardar, btnCargar, lblEstado);
+        topBar.getChildren().addAll(
+                lblScore, lblVidas, cmbRanuras, btnGuardar, btnCargar, btnReiniciar, lblEstado
+        );
         root.setTop(topBar);
         root.setCenter(gamePane);
 
-        inventario = new Inventario(100);
-        Nivel nivel = new Nivel("Laberinto PacMan", 1, "Normal", inventario);
         paredes = new ArrayList<>();
         puntos = new ArrayList<>();
         fantasmas = new ArrayList<>();
 
-        // Inicializamos nuestro CheckPointFx
-        saveManager = new CheckPointFx("PuntoSeguro", 0, 0, "pacman_save.txt");
-        nivel.agregarCheckPoint(saveManager);
+        inicializarNivelPorDefecto();
 
-        construirMapa();
-
-        pacman = new PersonajeFx("PacMan", vidas, 1, 1, Color.YELLOW);
-        nivel.agregarElementoDinamico(pacman);
-        gamePane.getChildren().add(pacman.getNodoGrafico());
-
-        FantasmaFx fantasma1 = new FantasmaFx("Blinky", 1, 7, 4, Color.RED);
-        FantasmaFx fantasma2 = new FantasmaFx("Inky", 1, 7, 5, Color.CYAN);
-        fantasmas.add(fantasma1);
-        fantasmas.add(fantasma2);
-
-        for (FantasmaFx f : fantasmas) {
-            nivel.agregarElementoDinamico(f);
-            gamePane.getChildren().add(f.getNodoGrafico());
-        }
-
-        // LÓGICA DE BOTONES
+        // R02: Guardar estado actual en la ranura seleccionada
         btnGuardar.setOnAction(e -> {
-            if (vidas > 0) {
-                saveManager.guardarEstado(score, vidas, pacman.getPosicionX(), pacman.getPosicionY(), fantasmas, puntos);
-                lblEstado.setText("¡Partida Guardada!");
-                lblEstado.setTextFill(Color.CYAN);
-            }
-        });
+            int ranura = cmbRanuras.getSelectionModel().getSelectedIndex();
+            if (ranura < 0) ranura = 0;
 
-        btnCargar.setOnAction(e -> {
-            List<String> data = saveManager.cargarEstado();
-            if (data.isEmpty()) {
-                lblEstado.setText("No hay datos");
-                lblEstado.setTextFill(Color.RED);
+            if (vidas <= 0) {
+                mostrarMensaje("No puedes guardar en Game Over", Color.ORANGE);
+                gamePane.requestFocus();
                 return;
             }
-            try {
-                score = Integer.parseInt(data.get(0));
-                vidas = Integer.parseInt(data.get(1));
-                String[] pacCoords = data.get(2).split(",");
-                pacman.setPosicion(Integer.parseInt(pacCoords[0]), Integer.parseInt(pacCoords[1]));
-                pacman.actualizarPosicionGrafica();
 
-                // Restaurar fantasmas
-                int numFantasmas = Integer.parseInt(data.get(3));
-                int idx = 4;
-                for(FantasmaFx f : fantasmas) gamePane.getChildren().remove(f.getNodoGrafico());
-                fantasmas.clear();
+            puntoControl.setRanuraAsociada(ranura);
+            puntoControl.activar();
 
-                for (int i = 0; i < numFantasmas; i++) {
-                    String[] fData = data.get(idx++).split(",");
-                    Color colorFantasma = fData[0].equals("Blinky") ? Color.RED : Color.CYAN;
-                    FantasmaFx f = new FantasmaFx(fData[0], 1, Integer.parseInt(fData[1]), Integer.parseInt(fData[2]), colorFantasma);
-                    fantasmas.add(f);
-                    gamePane.getChildren().add(f.getNodoGrafico());
-                }
+            boolean guardado = gestorPartidas.guardarPartida(
+                    ranura, score, vidas, nivel.getNombre(), pacman, fantasmas, paredes, puntos
+            );
 
-                // Restaurar puntos
-                int numPuntos = Integer.parseInt(data.get(idx++));
-                for(RecompensaFx p : puntos) gamePane.getChildren().remove(p.getNodoGrafico());
-                puntos.clear();
-                
-                for (int i = 0; i < numPuntos; i++) {
-                    String[] pData = data.get(idx++).split(",");
-                    int tipo = Integer.parseInt(pData[0]);
-                    int px = Integer.parseInt(pData[1]);
-                    int py = Integer.parseInt(pData[2]);
-
-                    if (tipo == 3) {
-                        SuperRecompensaFx sp = new SuperRecompensaFx("SuperPunto", 50, "powerup", px, py);
-                        puntos.add(sp);
-                        gamePane.getChildren().add(sp.getNodoGrafico());
-                    } else {
-                        RecompensaFx rp = new RecompensaFx("Punto", 10, "comida", px, py);
-                        puntos.add(rp);
-                        gamePane.getChildren().add(rp.getNodoGrafico());
-                    }
-                }
-
-                actualizarUI();
-                lblEstado.setText("¡Partida Cargada!");
-                lblEstado.setTextFill(Color.LIME);
-                
-                if (powerTimer != null) powerTimer.stop();
-                pacman.setPoderoso(false);
-                
-                // Reiniciar el motor si el juego estaba pausado por game over o victoria
-                if (vidas > 0 && !fantasmas.isEmpty()) {
-                    timeline.play();
-                }
-            } catch (Exception ex) {
-                lblEstado.setText("Error al cargar");
-                lblEstado.setTextFill(Color.RED);
+            if (guardado) {
+                actualizarComboRanuras(ranura);
+                mostrarMensaje("¡Guardado en Ranura " + (ranura + 1) + "!", Color.CYAN);
+            } else {
+                mostrarMensaje("Error al guardar partida", Color.RED);
             }
+            gamePane.requestFocus();
         });
 
-        Scene scene = new Scene(root, 650, 450);
-        
+        // R01: Leer configuración/estado desde archivo y restaurar el nivel
+        btnCargar.setOnAction(e -> {
+            int ranura = cmbRanuras.getSelectionModel().getSelectedIndex();
+            if (ranura < 0) ranura = 0;
+            cargarDesdeRanura(ranura);
+            gamePane.requestFocus();
+        });
+
+        btnReiniciar.setOnAction(e -> {
+            if (powerTimer != null) powerTimer.stop();
+            inicializarNivelPorDefecto();
+            mostrarMensaje("Nivel reiniciado", Color.WHITE);
+            if (timeline != null) timeline.play();
+            gamePane.requestFocus();
+        });
+
+        Scene scene = new Scene(root, 780, 455);
+
         scene.setOnKeyPressed(event -> {
             if (vidas <= 0 || fantasmas.isEmpty()) return;
-            
+
             int posXAnt = pacman.getPosicionX();
             int posYAnt = pacman.getPosicionY();
             int distancia = 1;
@@ -212,29 +174,172 @@ public class JuegoFx extends Application {
         timeline.setCycleCount(Timeline.INDEFINITE);
         timeline.play();
 
-        primaryStage.setTitle("Pac-Man UABC - JavaFX");
+        primaryStage.setTitle("Pac-Man UABC - Práctica 10 (Persistencia)");
         primaryStage.setScene(scene);
         primaryStage.show();
+        gamePane.requestFocus();
     }
 
-    private void construirMapa() {
-        for (int y = 0; y < mapa.length; y++) {
-            for (int x = 0; x < mapa[y].length; x++) {
-                if (mapa[y][x] == 1) {
+    private void inicializarNivelPorDefecto() {
+        score = 0;
+        vidas = 3;
+        gamePane.getChildren().clear();
+        paredes.clear();
+        puntos.clear();
+        fantasmas.clear();
+
+        inventario = new Inventario(200);
+        nivel = new Nivel("Laberinto PacMan", 1, "Normal", inventario);
+        puntoControl = new CheckPointFx("PuntoSeguro", 1, 1, 0);
+        nivel.agregarCheckPoint(puntoControl);
+
+        for (int y = 0; y < mapaInicial.length; y++) {
+            for (int x = 0; x < mapaInicial[y].length; x++) {
+                if (mapaInicial[y][x] == 1) {
                     ObstaculoFx muro = new ObstaculoFx("Muro", 0, x, y);
                     paredes.add(muro);
+                    nivel.agregarObstaculo(muro);
                     gamePane.getChildren().add(muro.getNodoGrafico());
-                } else if (mapa[y][x] == 0) {
+                } else if (mapaInicial[y][x] == 0) {
                     RecompensaFx punto = new RecompensaFx("Punto", 10, "comida", x, y);
                     puntos.add(punto);
                     gamePane.getChildren().add(punto.getNodoGrafico());
-                } else if (mapa[y][x] == 3) {
+                } else if (mapaInicial[y][x] == 3) {
                     SuperRecompensaFx superPunto = new SuperRecompensaFx("SuperPunto", 50, "powerup", x, y);
                     puntos.add(superPunto);
                     gamePane.getChildren().add(superPunto.getNodoGrafico());
                 }
             }
         }
+
+        pacman = new PersonajeFx("PacMan", vidas, 1, 1, Color.YELLOW);
+        nivel.agregarElementoDinamico(pacman);
+        gamePane.getChildren().add(pacman.getNodoGrafico());
+
+        FantasmaFx fantasma1 = new FantasmaFx("Blinky", 1, 7, 4, "RED");
+        FantasmaFx fantasma2 = new FantasmaFx("Inky", 1, 7, 5, "CYAN");
+        fantasmas.add(fantasma1);
+        fantasmas.add(fantasma2);
+
+        for (FantasmaFx f : fantasmas) {
+            nivel.agregarElementoDinamico(f);
+            gamePane.getChildren().add(f.getNodoGrafico());
+        }
+
+        actualizarUI();
+        mostrarMensaje("", Color.YELLOW);
+    }
+
+    private void cargarDesdeRanura(int ranura) {
+        List<String> lineas = gestorPartidas.leerPartida(ranura);
+        if (lineas.isEmpty()) {
+            mostrarMensaje("Ranura " + (ranura + 1) + " vacía", Color.RED);
+            return;
+        }
+
+        try {
+            if (timeline != null) timeline.stop();
+            if (powerTimer != null) powerTimer.stop();
+
+            gamePane.getChildren().clear();
+            paredes.clear();
+            puntos.clear();
+            fantasmas.clear();
+
+            inventario = new Inventario(200);
+            String nombreNivel = "Laberinto PacMan";
+
+            for (String linea : lineas) {
+                String[] datos = linea.split(";");
+                String tipo = datos[0];
+
+                switch (tipo) {
+                    case "ESTADO":
+                        score = Integer.parseInt(datos[1]);
+                        vidas = Integer.parseInt(datos[2]);
+                        if (datos.length >= 4) nombreNivel = datos[3];
+                        nivel = new Nivel(nombreNivel, 1, "Normal", inventario);
+                        puntoControl = new CheckPointFx("PuntoSeguro", 1, 1, ranura);
+                        nivel.agregarCheckPoint(puntoControl);
+                        break;
+
+                    case "PACMAN":
+                        int px = Integer.parseInt(datos[1]);
+                        int py = Integer.parseInt(datos[2]);
+                        int pVidas = Integer.parseInt(datos[3]);
+                        boolean poderoso = Boolean.parseBoolean(datos[4]);
+                        pacman = new PersonajeFx("PacMan", pVidas, px, py, Color.YELLOW);
+                        pacman.setPoderoso(poderoso);
+                        nivel.agregarElementoDinamico(pacman);
+                        gamePane.getChildren().add(pacman.getNodoGrafico());
+                        break;
+
+                    case "OBSTACULO":
+                        int ox = Integer.parseInt(datos[1]);
+                        int oy = Integer.parseInt(datos[2]);
+                        int danio = Integer.parseInt(datos[3]);
+                        ObstaculoFx muro = new ObstaculoFx("Muro", danio, ox, oy);
+                        paredes.add(muro);
+                        nivel.agregarObstaculo(muro);
+                        gamePane.getChildren().add(muro.getNodoGrafico());
+                        break;
+
+                    case "FANTASMA":
+                        String fNombre = datos[1];
+                        String fColor = datos[2];
+                        int fx = Integer.parseInt(datos[3]);
+                        int fy = Integer.parseInt(datos[4]);
+                        FantasmaFx fantasma = new FantasmaFx(fNombre, 1, fx, fy, fColor);
+                        fantasmas.add(fantasma);
+                        nivel.agregarElementoDinamico(fantasma);
+                        gamePane.getChildren().add(fantasma.getNodoGrafico());
+                        break;
+
+                    case "RECOMPENSA":
+                        int rx = Integer.parseInt(datos[1]);
+                        int ry = Integer.parseInt(datos[2]);
+                        int rValor = Integer.parseInt(datos[3]);
+                        RecompensaFx punto = new RecompensaFx("Punto", rValor, "comida", rx, ry);
+                        puntos.add(punto);
+                        gamePane.getChildren().add(punto.getNodoGrafico());
+                        break;
+
+                    case "SUPER_RECOMPENSA":
+                        int srx = Integer.parseInt(datos[1]);
+                        int sry = Integer.parseInt(datos[2]);
+                        int srValor = Integer.parseInt(datos[3]);
+                        SuperRecompensaFx superPunto = new SuperRecompensaFx("SuperPunto", srValor, "powerup", srx, sry);
+                        puntos.add(superPunto);
+                        gamePane.getChildren().add(superPunto.getNodoGrafico());
+                        break;
+                }
+            }
+
+            if (pacman != null) pacman.getNodoGrafico().toFront();
+            for (FantasmaFx f : fantasmas) {
+                f.getNodoGrafico().toFront();
+            }
+
+            actualizarUI();
+            mostrarMensaje("¡Ranura " + (ranura + 1) + " cargada!", Color.LIME);
+
+            if (pacman != null && pacman.esPoderoso()) {
+                activarModoPoderoso();
+            }
+
+            if (vidas > 0 && !fantasmas.isEmpty() && timeline != null) {
+                timeline.play();
+            }
+        } catch (Exception ex) {
+            mostrarMensaje("Archivo dañado en Ranura " + (ranura + 1), Color.RED);
+            System.err.println("Error al reconstruir partida: " + ex.getMessage());
+        }
+    }
+
+    private void actualizarComboRanuras(int indiceSeleccionado) {
+        List<String> resumenes = gestorPartidas.obtenerResumenRanuras();
+        cmbRanuras.getItems().setAll(resumenes);
+        cmbRanuras.getSelectionModel().select(indiceSeleccionado);
     }
 
     private void moverFantasmas() {
@@ -272,7 +377,7 @@ public class JuegoFx extends Application {
                 actualizarUI();
             }
         }
-        
+
         for (FantasmaFx f : new ArrayList<>(fantasmas)) {
             verificarColisionConFantasma(f);
         }
@@ -280,7 +385,7 @@ public class JuegoFx extends Application {
 
     private void activarModoPoderoso() {
         pacman.setPoderoso(true);
-        lblEstado.setText("¡PAC-MAN PODEROSO!");
+        mostrarMensaje("¡PAC-MAN PODEROSO!", Color.YELLOW);
 
         if (powerTimer != null) {
             powerTimer.stop();
@@ -289,7 +394,7 @@ public class JuegoFx extends Application {
         powerTimer = new PauseTransition(Duration.seconds(3));
         powerTimer.setOnFinished(e -> {
             pacman.setPoderoso(false);
-            lblEstado.setText("");
+            mostrarMensaje("", Color.YELLOW);
         });
         powerTimer.play();
     }
@@ -304,8 +409,7 @@ public class JuegoFx extends Application {
                 actualizarUI();
 
                 if (fantasmas.isEmpty()) {
-                    lblEstado.setText("¡VICTORIA!");
-                    lblEstado.setTextFill(Color.LIME);
+                    mostrarMensaje("¡VICTORIA!", Color.LIME);
                     timeline.stop();
                     if (powerTimer != null) powerTimer.stop();
                 }
@@ -313,13 +417,12 @@ public class JuegoFx extends Application {
                 vidas--;
                 pacman.recibirDaño(1);
                 actualizarUI();
-                
+
                 if (vidas > 0) {
                     pacman.setPosicion(1, 1);
                     pacman.actualizarPosicionGrafica();
                 } else {
-                    lblEstado.setText("GAME OVER");
-                    lblEstado.setTextFill(Color.RED);
+                    mostrarMensaje("GAME OVER", Color.RED);
                     gamePane.getChildren().remove(pacman.getNodoGrafico());
                     timeline.stop();
                     if (powerTimer != null) powerTimer.stop();
@@ -331,6 +434,11 @@ public class JuegoFx extends Application {
     private void actualizarUI() {
         lblScore.setText("Score: " + score);
         lblVidas.setText("Vidas: " + vidas);
+    }
+
+    private void mostrarMensaje(String texto, Color color) {
+        lblEstado.setText(texto);
+        lblEstado.setTextFill(color);
     }
 
     public static void main(String[] args) {

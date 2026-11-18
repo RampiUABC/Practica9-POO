@@ -18,6 +18,10 @@ public class Personaje implements Destruible, ElementoDinamico {
     public int getPosicionX() { return posicionX; }
     public int getPosicionY() { return posicionY; }
 
+    public void setVida(int vida) {
+        this.vida = Math.max(0, vida);
+    }
+
     public void setPosicion(int x, int y) {
         this.posicionX = x;
         this.posicionY = y;

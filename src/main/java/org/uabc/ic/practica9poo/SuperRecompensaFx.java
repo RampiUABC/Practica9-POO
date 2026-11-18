@@ -9,4 +9,9 @@ public class SuperRecompensaFx extends RecompensaFx {
         getNodoGrafico().setRadius(8);
         getNodoGrafico().setFill(Color.WHITE);
     }
+
+    @Override
+    public String toFormatoArchivo() {
+        return "SUPER_RECOMPENSA;" + getPosX() + ";" + getPosY() + ";" + getValor();
+    }
 }
